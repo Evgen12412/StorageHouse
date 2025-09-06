@@ -1,0 +1,1 @@
+/Volumes/Untitled/kladovka-fl/kladovka/rust_backend/target/aarch64-linux-android/release/libkladovka_backend.a: /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/build.rs /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/cbindgen.toml /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/src/lib.rs
