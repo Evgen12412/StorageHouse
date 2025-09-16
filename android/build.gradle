@@ -16,3 +16,20 @@ subprojects {
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
 }
+
+// Add this to ensure proper Gradle version compatibility
+subprojects {
+    project.configurations.all {
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group == 'androidx.core') {
+                details.useVersion "1.15.0"  // Updated version
+            }
+            if (details.requested.group == 'androidx.appcompat') {
+                details.useVersion "1.6.1"
+            }
+            if (details.requested.group == 'androidx.activity') {
+                details.useVersion "1.9.3"  // Added activity version
+            }
+        }
+    }
+}

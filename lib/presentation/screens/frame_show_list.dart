@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../models/storage_models.dart';
+import '../../services/storage_service.dart';
+import 'frame_screen_create_storage.dart';
+import 'storage_detail_screen.dart';
 
 void main() {
   runApp(const MyApp());
@@ -20,30 +24,183 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class FrameShowList extends StatelessWidget {
+class FrameShowList extends StatefulWidget {
   const FrameShowList({super.key});
+
+  @override
+  State<FrameShowList> createState() => _FrameShowListState();
+}
+
+class _FrameShowListState extends State<FrameShowList> {
+  final StorageService _storageService = StorageService.instance;
+  List<Entry> _entries = [];
+  StorageStats? _stats;
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeAndLoadData();
+  }
+
+  /// Initializes the storage service and loads data
+  Future<void> _initializeAndLoadData() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      // Initialize storage service
+      final initialized = await _storageService.initialize();
+      if (!initialized) {
+        setState(() {
+          _error = 'Не удалось инициализировать сервис хранения. Попробуйте перезапустить приложение.';
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // Load data in parallel
+      try {
+        final results = await Future.wait([
+          _storageService.getStorageEntries(),
+          _storageService.getStorageStats(),
+        ], eagerError: true);
+
+        final entriesResponse = results[0] as ApiResponse<List<Entry>>;
+        final statsResponse = results[1] as ApiResponse<StorageStats>;
+        
+        if (entriesResponse.success && statsResponse.success) {
+          setState(() {
+            _entries = entriesResponse.data!;
+            _stats = statsResponse.data!;
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _error = entriesResponse.error ?? statsResponse.error ?? 'Неизвестная ошибка при загрузке данных';
+            _isLoading = false;
+          });
+        }
+      } catch (e) {
+        setState(() {
+          _error = 'Ошибка загрузки данных: $e';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = 'Ошибка инициализации: $e';
+        _isLoading = false;
+      });
+    }
+  }
+
+  /// Refreshes data from backend
+  Future<void> _refreshData() async {
+    await _initializeAndLoadData();
+  }
+
+  /// Shows error message
+  void _showErrorMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        action: SnackBarAction(
+          label: 'Повторить',
+          textColor: Colors.white,
+          onPressed: _refreshData,
+        ),
+      ),
+    );
+  }
+
+  /// Confirms and deletes a storage
+  Future<void> _confirmAndDeleteStorage(Entry storage) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Подтверждение удаления'),
+          content: Text('Вы уверены, что хотите удалить хранилище "${storage.title}"?\n\nВсе коробки и предметы в этом хранилище также будут удалены.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Удалить'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      try {
+        // Actually delete the storage using the backend service
+        final response = await _storageService.deleteStorage(storage.id);
+        
+        if (response.success && response.data == true) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Хранилище "${storage.title}" удалено'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          
+          // Refresh the list
+          await _refreshData();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ошибка удаления: ${response.error}'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Ошибка: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
 @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Мои хранилища'),
+        title: const Text('Мои хранилища'), // Updated for Russian UI
         centerTitle: true,
         backgroundColor: Colors.blue.shade700,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _isLoading ? null : _refreshData,
+            tooltip: 'Обновить',
+          ),
+        ],
       ),
       body: Container(
         color: Colors.grey.shade100,
         child: Column(
           children: [
             // Карточка с показателями
-            const StatsCard(),
-            // Добавлен Expanded для корректной работы скролла
+            _stats != null
+                ? StatsCard(stats: _stats!)
+                : const StatsCard(), // Fallback to static
+            // Основное содержимое
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemBuilder: (BuildContext context, int index) => EntryItem(data[index]),
-                itemCount: data.length,
-              ),
+              child: _buildContent(),
             ),
           ],
         ),
@@ -93,7 +250,7 @@ class FrameShowList extends StatelessWidget {
               icon: Icon(Icons.add, color: Colors.blue.shade700, size: 28),
               onPressed: () {
                 print('Нажата кнопка Добавить предмет');
-                // Действие при нажатии на добавление
+                _showAddStorageDialog();
               },
             ),
           ],
@@ -101,14 +258,175 @@ class FrameShowList extends StatelessWidget {
       ),
     );
   }
+
+  /// Builds the main content area
+  Widget _buildContent() {
+    if (_isLoading) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Загрузка данных...'),
+          ],
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Colors.red.shade400,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Ошибка',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _refreshData,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Повторить'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_entries.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.inventory_2_outlined,
+              size: 64,
+              color: Colors.grey.shade400,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Нет хранилищ',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Создайте первое хранилище, нажав кнопку +',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: _showAddStorageDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Создать хранилище'),
+            ),
+          ],
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _refreshData,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemBuilder: (BuildContext context, int index) => EntryItem(
+          _entries[index],
+          onStorageTap: () async {
+            print('🎯 Нажали на карточку хранилища: ${_entries[index].title}');
+            if (_entries[index].type == 'storage') {
+              final result = await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => StorageDetailScreen(storage: _entries[index]),
+                ),
+              );
+              
+              // Обновляем данные после возврата с детального экрана
+              print('🔄 Возврат с экрана деталей хранилища, обновляем данные...');
+              await _refreshData();
+            }
+          },
+          onDeleteStorage: _confirmAndDeleteStorage,
+        ),
+        itemCount: _entries.length,
+      ),
+    );
+  }
+
+  /// Shows screen to add new storage
+  void _showAddStorageDialog() async {
+    try {
+      print('🎆 Открываем экран создания хранилища');
+      
+      final result = await Navigator.of(context).push<Storage>(
+        MaterialPageRoute(
+          builder: (context) => const FrameScreenCreateStorage(),
+        ),
+      );
+      
+      // If a storage was created, refresh the list
+      if (result != null) {
+        print('✅ Хранилище создано: ${result.name}');
+        
+        // Show success message
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Хранилище "${result.name}" добавлено в базу данных!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+        
+        // Refresh the list to show the new storage
+        await _refreshData();
+      }
+    } catch (e) {
+      // Handle navigation errors
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Ошибка навигации: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    // Cleanup if needed
+    super.dispose();
+  }
 }
 
 // Карточка с показателями
 class StatsCard extends StatelessWidget {
-  const StatsCard({super.key});
+  final StorageStats? stats;
+  
+  const StatsCard({super.key, this.stats});
 
   @override
   Widget build(BuildContext context) {
+    // Используем реальные данные или статичные по умолчанию
+    final storageCount = stats?.totalStorages.toString() ?? '0';
+    final boxCount = stats?.totalBoxes.toString() ?? '0';
+    final itemCount = stats?.totalItems.toString() ?? '0';
+    final freeSpace = stats?.freeSpacePercentage ?? '100%';
+    
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(20),
@@ -123,29 +441,29 @@ class StatsCard extends StatelessWidget {
           ),
         ],
       ),
-      child: const Row(
+      child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           StatItem(
-            value: '4',
+            value: storageCount,
             label: 'Хранилища',
             icon: Icons.warehouse,
             color: Colors.blue,
           ),
           StatItem(
-            value: '34',
+            value: boxCount,
             label: 'Коробки',
             icon: Icons.inventory_2,
             color: Colors.orange,
           ),
           StatItem(
-            value: '185',
+            value: itemCount,
             label: 'Предметов',
             icon: Icons.category,
             color: Colors.green,
           ),
           StatItem(
-            value: '64%',
+            value: freeSpace,
             label: 'Свободно',
             icon: Icons.space_dashboard,
             color: Colors.purple,
@@ -207,119 +525,32 @@ class StatItem extends StatelessWidget {
 }
 
 
-// Одна запись в древовидном списке
-class Entry {
-  const Entry(
-    this.title, 
-    this.icon, 
-    this.type, 
-    [this.children = const <Entry>[], 
-    this.itemCount = 0,
-    this.description = '']
-  );
-  
-  final String title;
-  final IconData icon;
-  final String type; // 'storage', 'box', 'item'
-  final List<Entry> children;
-  final int itemCount;
-  final String description;
-}
-
-// Данные для отображения (хранилища, коробки, предметы)
-const List<Entry> data = <Entry>[
-  Entry(
-    'Гараж', 
-    Icons.warehouse, 
-    'storage',
-    <Entry>[
-      Entry(
-        'Инструменты', 
-        Icons.build, 
-        'box',
-        <Entry>[
-          Entry('Молоток', Icons.handyman, 'item', [], 1, 'Для ремонтных работ'),
-          Entry('Отвертки', Icons.settings, 'item', [], 3, 'Набор отверток'),
-          Entry('Дрель', Icons.electric_bolt, 'item', [], 1, 'Электрическая дрель'),
-        ],
-        3
-      ),
-      Entry(
-        'Спортивный инвентарь', 
-        Icons.sports_basketball, 
-        'box',
-        <Entry>[
-          Entry('Мячи', Icons.sports_soccer, 'item', [], 2, 'Футбольный и баскетбольный'),
-          Entry('Гантели', Icons.fitness_center, 'item', [], 2, '2 кг и 5 кг'),
-        ],
-        2
-      ),
-    ],
-    2
-  ),
-  Entry(
-    'Квартира', 
-    Icons.home, 
-    'storage',
-    <Entry>[
-      Entry(
-        'Одежда', 
-        Icons.checkroom, 
-        'box',
-        <Entry>[
-          Entry('Зимняя одежда', Icons.ac_unit, 'item', [], 5, 'Шубы, пуховики'),
-          Entry('Летняя одежда', Icons.wb_sunny, 'item', [], 8, 'Футболки, шорты'),
-        ],
-        2
-      ),
-      Entry(
-        'Кухонная утварь', 
-        Icons.kitchen, 
-        'box',
-        <Entry>[
-          Entry('Кастрюли', Icons.soup_kitchen, 'item', [], 3, 'Разного размера'),
-          Entry('Сковородки', Icons.cookie, 'item', [], 2, 'Чугунная и тефлоновая'),
-        ],
-        2
-      ),
-      Entry(
-        'Книги', 
-        Icons.menu_book, 
-        'box',
-        <Entry>[
-          Entry('Художественная литература', Icons.auto_stories, 'item', [], 12, 'Романы, рассказы'),
-          Entry('Научная литература', Icons.science, 'item', [], 7, 'Учебники, справочники'),
-        ],
-        2
-      ),
-    ],
-    3
-  ),
-  Entry(
-    'Дача', 
-    Icons.villa, 
-    'storage',
-    <Entry>[
-      Entry(
-        'Садовый инвентарь', 
-        Icons.yard, 
-        'box',
-        <Entry>[
-          Entry('Лопаты', Icons.grass, 'item', [], 2, 'Совковая и штыковая'),
-          Entry('Грабли', Icons.agriculture, 'item', [], 1, 'Стандартные грабли'),
-        ],
-        2
-      ),
-    ],
-    1
-  ),
-];
-
 // Виджет для отображения одной записи
-class EntryItem extends StatelessWidget {
-  const EntryItem(this.entry);
+class EntryItem extends StatefulWidget {
+  const EntryItem(this.entry, {super.key, this.onStorageTap, this.onDeleteStorage});
 
   final Entry entry;
+  final VoidCallback? onStorageTap;
+  final Function(Entry)? onDeleteStorage;
+
+  @override
+  State<EntryItem> createState() => _EntryItemState();
+}
+
+class _EntryItemState extends State<EntryItem> {
+  // Определяем иконку в зависимости от типа
+  IconData _getIconByType(String type) {
+    switch (type) {
+      case 'storage':
+        return Icons.warehouse;
+      case 'box':
+        return Icons.inventory_2;
+      case 'item':
+        return Icons.category;
+      default:
+        return Icons.folder;
+    }
+  }
 
   // Определяем цвет в зависимости от типа
   Color _getColorByType(String type) {
@@ -359,7 +590,7 @@ class EntryItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: ListTile(
-          leading: Icon(root.icon, color: _getColorByType(root.type)),
+          leading: Icon(_getIconByType(root.type), color: _getColorByType(root.type)),
           title: Text(
             root.title,
             style: TextStyle(
@@ -367,12 +598,17 @@ class EntryItem extends StatelessWidget {
               color: _getColorByType(root.type),
             ),
           ),
-          subtitle: root.description.isNotEmpty 
+          subtitle: root.description != null && root.description!.isNotEmpty 
             ? Text(
-                root.description,
+                root.description!,
                 style: TextStyle(color: Colors.grey.shade600),
               )
-            : null,
+            : (root.createdAt != null 
+                ? Text(
+                    'Создано: ${_formatDate(root.createdAt!)}',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  )
+                : null),
           trailing: root.itemCount > 0
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -391,14 +627,14 @@ class EntryItem extends StatelessWidget {
             : null,
           onTap: () {
             // Действие при нажатии на предмет
-            print('Выбран предмет: ${root.title}');
+            print('Выбран ${root.type}: ${root.title}');
           },
         ),
       );
     }
     
     // Элемент с детьми (хранилище или коробка)
-    return Container(
+    Widget content = Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: _getBackgroundColorByType(root.type),
@@ -411,45 +647,149 @@ class EntryItem extends StatelessWidget {
           ),
         ],
       ),
-      child: ExpansionTile(
-        key: PageStorageKey<Entry>(root),
-        leading: Icon(root.icon, color: _getColorByType(root.type)),
-        title: Text(
-          root.title,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: _getColorByType(root.type),
-          ),
-        ),
-        subtitle: root.description.isNotEmpty 
-          ? Text(
-              root.description,
-              style: TextStyle(color: Colors.grey.shade600),
-            )
-          : null,
-        trailing: root.itemCount > 0
-          ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: _getColorByType(root.type).withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '${root.itemCount}',
+      child: Column(
+        children: [
+          // ExpansionTile для всех типов с дочерними элементами (включая хранилища)
+          if (root.children.isNotEmpty)
+            ExpansionTile(
+              key: ValueKey<String>('${root.id}_${root.type}_${UniqueKey()}'), // Ensure unique key
+              initiallyExpanded: root.type == 'storage',  // Автоматически раскрывать хранилища
+              leading: Icon(_getIconByType(root.type), color: _getColorByType(root.type)),
+              title: Text(
+                root.title,
                 style: TextStyle(
+                  fontWeight: FontWeight.w600,
                   color: _getColorByType(root.type),
-                  fontWeight: FontWeight.bold,
+                  fontSize: root.type == 'storage' ? 16 : 14,
                 ),
               ),
-            )
-          : null,
-        children: root.children.map(_buildTiles).toList(),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min, // Add this to prevent layout issues
+                children: [
+                  if (root.description != null && root.description!.isNotEmpty)
+                    Text(
+                      root.description!,
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                  if (root.createdAt != null)
+                    Text(
+                      'Создано: ${_formatDate(root.createdAt!)}',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                  if (root.fillPercentage != null)
+                    Text(
+                      'Заполнено: ${root.fillPercentage!.toStringAsFixed(1)}%',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (root.itemCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _getColorByType(root.type).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${root.itemCount}',
+                        style: TextStyle(
+                          color: _getColorByType(root.type),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  // Показать кнопку навигации только для хранилищ
+                  if (root.type == 'storage')
+                    GestureDetector(
+                      onTap: widget.onStorageTap,
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.arrow_forward_ios,
+                          color: Colors.blue.shade600,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              children: root.children.map((child) => _buildTiles(child)).toList(), // Ensure proper child mapping
+            ),
+        ],
       ),
     );
+    
+    // Добавляем swipe-to-delete только для хранилищ
+    if (root.type == 'storage' && widget.onDeleteStorage != null) {
+      content = Dismissible(
+        key: ValueKey('${root.id}_${root.type}'),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          decoration: BoxDecoration(
+            color: Colors.red,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: const Icon(
+            Icons.delete,
+            color: Colors.white,
+          ),
+        ),
+        confirmDismiss: (direction) async {
+          return await _confirmDeleteStorageDialog(root);
+        },
+        onDismissed: (direction) {
+          if (widget.onDeleteStorage != null) {
+            widget.onDeleteStorage!(root);
+          }
+        },
+        child: content,
+      );
+    }
+    
+    return content;
+  }
+
+  String _formatDate(DateTime date) {
+    return '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.${date.year}';
+  }
+
+  Future<bool> _confirmDeleteStorageDialog(Entry storage) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Подтверждение удаления'),
+          content: Text('Вы уверены, что хотите удалить хранилище "${storage.title}"?\n\nВсе коробки и предметы в этом хранилище также будут удалены.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Отмена'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Удалить'),
+            ),
+          ],
+        );
+      },
+    );
+    return confirmed ?? false;
   }
 
   @override
   Widget build(BuildContext context) {
-    return _buildTiles(entry);
+    return _buildTiles(widget.entry);
   }
 }

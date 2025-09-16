@@ -88,7 +88,7 @@ Future<void> _pickFolder() async {
           content: Text(message),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
               child: const Text('OK'),
             ),
           ],
@@ -98,22 +98,30 @@ Future<void> _pickFolder() async {
   }
 
   Widget _buildStatItem(String label, String value) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 360;
+    final isTablet = screenWidth > 600;
+    
     return Column(
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 16,
+          style: TextStyle(
+            fontSize: isSmallScreen ? 14 : (isTablet ? 18 : 16),
             fontWeight: FontWeight.bold,
             color: Colors.black87,
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         Text(
           label,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: isSmallScreen ? 10 : (isTablet ? 14 : 12),
             color: Colors.grey[600],
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
@@ -122,7 +130,14 @@ Future<void> _pickFolder() async {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
-    final waveHeight = screenHeight / 3;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isSmallScreen = screenWidth < 360;
+    final isTablet = screenWidth > 600;
+    
+    // Адаптивная высота волны на основе размера экрана
+    final waveHeight = isSmallScreen 
+        ? screenHeight * 0.25 
+        : (isTablet ? screenHeight * 0.35 : screenHeight / 3);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -130,163 +145,209 @@ Future<void> _pickFolder() async {
         key: _scaffoldKey,
         appBar: AppBar(
           centerTitle: true,
-          title: const Text(
+          title: Text(
             "Кладовка",
             style: TextStyle(
-              fontSize: 24,
+              fontSize: isSmallScreen ? 20 : (isTablet ? 28 : 24),
               fontWeight: FontWeight.bold,
             ),
           ),
           backgroundColor: const Color(0xFF8C8C8C),
           actions: [
             IconButton(
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(
+                Icons.more_vert,
+                size: isSmallScreen ? 20 : 24,
+              ),
               onPressed: () {
                 _scaffoldKey.currentState?.openEndDrawer();
               },
             ),
           ],
         ),
-        body: Stack(
-          children: [
-            // Волна с фоновой картинкой
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: CustomPaint(
-                painter: ImageWavePainter(image: _backgroundImage),
-                size: Size(MediaQuery.of(context).size.width, waveHeight),
-              ),
+        body: SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: screenHeight - 
+                MediaQuery.of(context).padding.top - 
+                kToolbarHeight,
             ),
+            child: Stack(
+              children: [
+                // Волна с фоновой картинкой
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: CustomPaint(
+                    painter: ImageWavePainter(image: _backgroundImage),
+                    size: Size(screenWidth, waveHeight),
+                  ),
+                ),
             
-            // Основной контент
-            Positioned(
-              top: waveHeight,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Center(
-                child: Column(
-                  children: <Widget>[
-                    Column(
-                      children: [
-                        // Статус Rust бэкенда
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: rustAvailable ? Colors.green.shade100 : Colors.orange.shade100,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                rustAvailable ? Icons.check_circle : Icons.warning,
-                                size: 16,
-                                color: rustAvailable ? Colors.green.shade700 : Colors.orange.shade700,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                rustAvailable ? 'Rust бэкенд активен' : 'Rust бэкенд недоступен',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: rustAvailable ? Colors.green.shade700 : Colors.orange.shade700,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          "Вы выбрали:",
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          folderName,
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (selectedFolderPath != "Пусто") ...[
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: Text(
-                              selectedFolderPath,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[500],
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          // Информация об анализе папки
-                          if (folderAnalysis != null) ...[
-                            const SizedBox(height: 16),
+                // Основной контент
+                Positioned(
+                  top: waveHeight,
+                  left: 0,
+                  right: 0,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSmallScreen ? 12 : (isTablet ? 32 : 16),
+                      vertical: isSmallScreen ? 16 : (isTablet ? 24 : 20),
+                    ),
+                    child: Column(
+                      children: <Widget>[
+                        Column(
+                          children: [
+                            // Статус Rust бэкенда
                             Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.blue.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.blue.shade200),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isSmallScreen ? 6 : 8, 
+                                vertical: isSmallScreen ? 3 : 4,
                               ),
-                              child: Column(
+                              decoration: BoxDecoration(
+                                color: rustAvailable ? Colors.green.shade100 : Colors.orange.shade100,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(
-                                    'Анализ папки',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.blue.shade700,
-                                    ),
+                                  Icon(
+                                    rustAvailable ? Icons.check_circle : Icons.warning,
+                                    size: isSmallScreen ? 14 : 16,
+                                    color: rustAvailable ? Colors.green.shade700 : Colors.orange.shade700,
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                    children: [
-                                      _buildStatItem('Файлы', folderAnalysis!.totalFiles.toString()),
-                                      _buildStatItem('Папки', folderAnalysis!.totalDirs.toString()),
-                                      _buildStatItem('Размер', EnhancedFileService.formatFileSize(folderAnalysis!.totalSize)),
-                                    ],
+                                  SizedBox(width: isSmallScreen ? 3 : 4),
+                                  Text(
+                                    rustAvailable ? 'Rust бэкенд активен' : 'Rust бэкенд недоступен',
+                                    style: TextStyle(
+                                      fontSize: isSmallScreen ? 10 : (isTablet ? 14 : 12),
+                                      color: rustAvailable ? Colors.green.shade700 : Colors.orange.shade700,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
+                            SizedBox(height: isSmallScreen ? 12 : (isTablet ? 20 : 16)),
+                            Text(
+                              "Вы выбрали:",
+                              style: TextStyle(
+                                fontSize: isSmallScreen ? 16 : (isTablet ? 20 : 18),
+                                color: Colors.grey[600],
+                              ),
+                            ),
+                            SizedBox(height: isSmallScreen ? 6 : 8),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isSmallScreen ? 8 : (isTablet ? 24 : 16),
+                              ),
+                              child: Text(
+                                folderName,
+                                style: TextStyle(
+                                  fontSize: isSmallScreen ? 18 : (isTablet ? 24 : 20),
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (selectedFolderPath != "Пусто") ...[
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  top: isSmallScreen ? 6 : 8,
+                                  left: isSmallScreen ? 8 : (isTablet ? 24 : 16),
+                                  right: isSmallScreen ? 8 : (isTablet ? 24 : 16),
+                                ),
+                                child: Text(
+                                  selectedFolderPath,
+                                  style: TextStyle(
+                                    fontSize: isSmallScreen ? 10 : (isTablet ? 14 : 12),
+                                    color: Colors.grey[500],
+                                  ),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              // Информация об анализе папки
+                              if (folderAnalysis != null) ...[
+                                SizedBox(height: isSmallScreen ? 12 : (isTablet ? 20 : 16)),
+                                Container(
+                                  margin: EdgeInsets.symmetric(
+                                    horizontal: isSmallScreen ? 8 : (isTablet ? 24 : 16),
+                                  ),
+                                  padding: EdgeInsets.all(isSmallScreen ? 8 : (isTablet ? 16 : 12)),
+                                  decoration: BoxDecoration(
+                                    color: Colors.blue.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: Colors.blue.shade200),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Анализ папки',
+                                        style: TextStyle(
+                                          fontSize: isSmallScreen ? 12 : (isTablet ? 16 : 14),
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.blue.shade700,
+                                        ),
+                                      ),
+                                      SizedBox(height: isSmallScreen ? 6 : 8),
+                                      isSmallScreen
+                                        ? Column(
+                                            children: [
+                                              Row(
+                                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                                children: [
+                                                  _buildStatItem('Файлы', folderAnalysis!.totalFiles.toString()),
+                                                  _buildStatItem('Папки', folderAnalysis!.totalDirs.toString()),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 8),
+                                              _buildStatItem('Размер', EnhancedFileService.formatFileSize(folderAnalysis!.totalSize)),
+                                            ],
+                                          )
+                                        : Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                            children: [
+                                              _buildStatItem('Файлы', folderAnalysis!.totalFiles.toString()),
+                                              _buildStatItem('Папки', folderAnalysis!.totalDirs.toString()),
+                                              _buildStatItem('Размер', EnhancedFileService.formatFileSize(folderAnalysis!.totalSize)),
+                                            ],
+                                          ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
                           ],
-                        ],
+                        ),
+                        SizedBox(height: isSmallScreen ? 24 : (isTablet ? 40 : 32)),
+                        isLoading 
+                            ? CircularProgressIndicator(
+                                strokeWidth: isSmallScreen ? 2 : 3,
+                              )
+                            : ButtonChoice(onPressed: _pickFolder),
+                        SizedBox(height: isSmallScreen ? 24 : (isTablet ? 40 : 32)),
+                        ButtonNext(
+                          onPressed: selectedFolderPath != "Пусто" 
+                              ? () {
+                                  // Действие при нажатии "Далее"
+                                  print("Переход с выбранной папкой: $selectedFolderPath");
+                                }
+                              : null,
+                        ),
+                        SizedBox(height: isSmallScreen ? 40 : (isTablet ? 60 : 50)),
                       ],
                     ),
-                    Spacer(flex: 1,),
-                    isLoading 
-                        ? const CircularProgressIndicator()
-                        : ButtonChoice(onPressed: _pickFolder),
-                    Spacer(flex: 1,),
-                    ButtonNext(
-                      onPressed: selectedFolderPath != "Пусто" 
-                          ? () {
-                              // Действие при нажатии "Далее"
-                              print("Переход с выбранной папкой: $selectedFolderPath");
-                            }
-                          : null,
-                    ),
-                    Spacer(flex: 2,),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
         endDrawer: const AppDrawer(),
       ),

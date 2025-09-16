@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
-// import 'package:kladovka/presentation/screens/frame_add_box.dart';
-import 'package:kladovka/presentation/screens/frame_add_objects.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kladovka/presentation/screens/frame_show_list.dart';
-// import 'package:kladovka/presentation/screens/frame_screen.dart';
-// import 'package:kladovka/presentation/screens/frame_screen_create_storage.dart';
 
 void main() {
-  // runApp(const FrameScreen());
-  // runApp(const FrameScreenCreateStorage());
-  // runApp(const FrameAddBox());
- runApp(const FrameAddObjects());
+  // Ensure proper widget binding before running the app
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
@@ -21,11 +16,21 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Кладовка',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('en', 'US'), // English
+        Locale('ru', 'RU'), // Russian
+      ],
       theme: ThemeData(
         primarySwatch: Colors.blue,
       ),
-       home: const FrameShowList(),
-      // home: const FrameAddObjects(),
+      home: const FrameShowList(),
+      // Add navigator key to ensure proper navigation context
+      navigatorKey: GlobalKey<NavigatorState>(),
     );
   }
 }

@@ -1,1 +1,0 @@
-/Volumes/Untitled/kladovka-fl/kladovka/rust_backend/target/release/libkladovka_backend.a: /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/build.rs /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/cbindgen.toml /Volumes/Untitled/kladovka-fl/kladovka/rust_backend/src/lib.rs

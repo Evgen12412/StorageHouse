@@ -1,1 +1,0 @@
-{"rustc":5357548097637079788,"features":"","declared_features":"","target":0,"profile":0,"path":0,"deps":[[13827640970334436044,"build_script_build",false,14409922040252060902]],"local":[{"RerunIfChanged":{"output":"debug/build/kladovka_backend-1aa2a716cd064870/output","paths":["src/lib.rs","cbindgen.toml"]}}],"rustflags":[],"config":0,"compile_kind":0}

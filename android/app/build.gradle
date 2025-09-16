@@ -24,10 +24,15 @@ android {
         applicationId = "com.example.kladovka"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 21  // Updated to 21 for better Android compatibility
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        
+        // Enable native library support
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
+        }
     }
 
     buildTypes {
@@ -35,10 +40,33 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.debug
+            
+            // Disable minification for now to avoid issues
+            minifyEnabled false
+            shrinkResources false  // Also disable resource shrinking
         }
+        debug {
+            // Disable minification for debug builds to avoid issues
+            minifyEnabled false
+            shrinkResources false  // Also disable resource shrinking
+        }
+    }
+    
+    // Add packaging options to handle duplicate files
+    packagingOptions {
+        pickFirst '**/libc++_shared.so'
+        pickFirst '**/libkladovka_backend.so'
     }
 }
 
 flutter {
     source = "../.."
+}
+
+// Add dependencies for image processing
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.exifinterface:exifinterface:1.3.6'
+    implementation 'androidx.core:core:1.15.0'  // Added core dependency
+    implementation 'androidx.activity:activity:1.9.3'  // Added activity dependency
 }
