@@ -39,13 +39,19 @@ class _FrameAddBoxState extends State<FrameAddBox> {
   void initState() {
     super.initState();
     _selectedStorageId = widget.storageId;
+    // Set the storage name immediately if ID is provided
+    if (_selectedStorageId != null) {
+      // We'll set the name after loading storages
+    }
     _initializeService();
   }
 
   /// Initializes the storage service
   Future<void> _initializeService() async {
+    print('Initializing storage service...');
     try {
       final initialized = await _storageService.initialize();
+      print('Storage service initialized: $initialized');
       setState(() {
         _isInitialized = initialized;
         if (!initialized) {
@@ -54,9 +60,11 @@ class _FrameAddBoxState extends State<FrameAddBox> {
       });
       
       if (initialized) {
+        print('Loading storages...');
         await _loadStorages();
       }
     } catch (e) {
+      print('Exception initializing service: $e');
       setState(() {
         _error = 'Ошибка инициализации: $e';
         _isInitialized = false;
@@ -66,21 +74,35 @@ class _FrameAddBoxState extends State<FrameAddBox> {
 
   Future<void> _loadStorages() async {
     try {
+      print('Loading storages...');
       final response = await _storageService.getStorageList();
+      print('Storage list response: ${response.success}, count: ${response.data?.length}');
       if (response.success && response.data != null) {
         setState(() {
           _availableStorages = response.data!;
+          print('Available storages: ${_availableStorages.length}');
           // Если передан storageId, найдем соответствующее хранилище
           if (_selectedStorageId != null) {
+            print('Looking for storage with ID: $_selectedStorageId');
             final storage = _availableStorages.firstWhere(
               (s) => s.id == _selectedStorageId,
-              orElse: () => _availableStorages.first,
+              orElse: () => _availableStorages.isNotEmpty ? _availableStorages.first : Storage.empty(),
             );
-            _selectedStorageName = storage.name;
+            print('Found storage: ${storage.name}, ID: ${storage.id}');
+            // Only set the name if we found a valid storage
+            if (storage.id.isNotEmpty) {
+              _selectedStorageName = storage.name;
+              print('Set selected storage name to: $_selectedStorageName');
+            } else {
+              print('Storage not found or empty');
+            }
           }
         });
+      } else {
+        print('Failed to load storages: ${response.error}');
       }
     } catch (e) {
+      print('Exception loading storages: $e');
       setState(() {
         _error = 'Ошибка загрузки хранилищ: $e';
       });
@@ -799,9 +821,11 @@ class _FrameAddBoxState extends State<FrameAddBox> {
 
   /// Checks if form is valid
   bool _isValidForm() {
+    print('Form validation - name: ${_nameController.text.trim()}, storageId: $_selectedStorageId, initialized: $_isInitialized');
     return _nameController.text.trim().isNotEmpty && 
            _nameController.text.trim().length >= 2 &&
            _selectedStorageId != null && 
+           _selectedStorageId!.isNotEmpty &&
            _isInitialized;
   }
 
@@ -1058,11 +1082,14 @@ class _FrameAddBoxState extends State<FrameAddBox> {
 
   /// Creates new storage box
   Future<void> _createBox() async {
+    print('Creating box with storage ID: $_selectedStorageId');
     if (!_formKey.currentState!.validate()) {
+      print('Form validation failed');
       return;
     }
 
-    if (_selectedStorageId == null) {
+    if (_selectedStorageId == null || _selectedStorageId!.isEmpty) {
+      print('No storage selected');
       _showErrorMessage('Пожалуйста, выберите хранилище');
       return;
     }
@@ -1072,7 +1099,7 @@ class _FrameAddBoxState extends State<FrameAddBox> {
     });
 
     try {
-      print('💾 Создаем коробку: ${_nameController.text.trim()}');
+      print('💾 Создаем коробку: ${_nameController.text.trim()} in storage: $_selectedStorageId');
       
       // Парсим максимальную вместимость
       int? maxCapacity;
@@ -1101,11 +1128,11 @@ class _FrameAddBoxState extends State<FrameAddBox> {
         maxCapacity: maxCapacity,
       );
       
-      print('🚀 Отправляем запрос на создание коробки...');
+      print('Sending request to create box: ${request.toJson()}');
       final response = await _storageService.createStorageBox(request);
+      print('Response from create box: ${response.success}, error: ${response.error}');
       
       if (response.success) {
-        print('✅ Коробка успешно создана: ${response.data!.name}');
         _showSuccessMessage('Коробка "${request.name}" успешно создана!');
         
         // Очищаем форму
@@ -1118,11 +1145,10 @@ class _FrameAddBoxState extends State<FrameAddBox> {
           Navigator.of(context).pop(response.data); // Возвращаем созданную коробку
         }
       } else {
-        print('❌ Ошибка создания коробки: ${response.error}');
         _showErrorMessage(response.error ?? 'Ошибка создания коробки');
       }
     } catch (e) {
-      print('❌ Ошибка при создании коробки: $e');
+      print('Exception during box creation: $e');
       _showErrorMessage('Ошибка: $e');
     } finally {
       if (mounted) {

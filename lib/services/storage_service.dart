@@ -141,32 +141,23 @@ class StorageService {
         throw Exception('Unsupported platform');
       }
       
-      print('📦 Loading native library from: $libraryPath');
-      
       // Get the app directory and construct full path
       final appDir = await getApplicationDocumentsDirectory();
       final fullPath = '${appDir.path}/$libraryPath';
-      print('📂 Full library path: $fullPath');
       
       // Try to load the library directly from the file first
       try {
         _library = DynamicLibrary.open(fullPath);
-        print('✅ Native library loaded successfully from file');
       } catch (e) {
-        print('⚠️ Failed to load library from file: $e');
         // Try to copy from assets if it doesn't exist
         try {
           await _copyLibraryFromAssets(assetPath, fullPath);
           _library = DynamicLibrary.open(fullPath);
-          print('✅ Native library loaded successfully from copied asset');
         } catch (e2) {
-          print('❌ Failed to copy library from assets: $e2');
           // Try to load using process library as fallback
           try {
             _library = DynamicLibrary.process();
-            print('✅ Native library loaded successfully from process');
           } catch (e3) {
-            print('❌ Failed to load library from process: $e3');
             _isInitializing = false;
             return false;
           }
@@ -174,15 +165,11 @@ class StorageService {
       }
       
       // Bind FFI functions
-      print('🔍 Binding FFI functions...');
-      
       try {
         _initializeBackend = _library!
             .lookup<NativeFunction<InitializeBackendNative>>('initialize_backend')
             .asFunction();
-        print('✅ Bound initialize_backend');
       } catch (e) {
-        print('❌ Failed to bind initialize_backend: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -191,9 +178,7 @@ class StorageService {
         _getStorageList = _library!
             .lookup<NativeFunction<GetStorageListNative>>('get_storage_list')
             .asFunction();
-        print('✅ Bound get_storage_list');
       } catch (e) {
-        print('❌ Failed to bind get_storage_list: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -202,9 +187,7 @@ class StorageService {
         _getStorageStats = _library!
             .lookup<NativeFunction<GetStorageStatsNative>>('get_storage_stats')
             .asFunction();
-        print('✅ Bound get_storage_stats');
       } catch (e) {
-        print('❌ Failed to bind get_storage_stats: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -213,9 +196,7 @@ class StorageService {
         _createStorage = _library!
             .lookup<NativeFunction<CreateStorageNative>>('create_storage')
             .asFunction();
-        print('✅ Bound create_storage');
       } catch (e) {
-        print('❌ Failed to bind create_storage: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -224,9 +205,7 @@ class StorageService {
         _getStorageById = _library!
             .lookup<NativeFunction<GetStorageByIdNative>>('get_storage_by_id')
             .asFunction();
-        print('✅ Bound get_storage_by_id');
       } catch (e) {
-        print('❌ Failed to bind get_storage_by_id: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -235,9 +214,7 @@ class StorageService {
         _updateStorage = _library!
             .lookup<NativeFunction<UpdateStorageNative>>('update_storage')
             .asFunction();
-        print('✅ Bound update_storage');
       } catch (e) {
-        print('❌ Failed to bind update_storage: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -246,9 +223,7 @@ class StorageService {
         _searchStorages = _library!
             .lookup<NativeFunction<SearchStoragesNative>>('search_storages')
             .asFunction();
-        print('✅ Bound search_storages');
       } catch (e) {
-        print('❌ Failed to bind search_storages: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -257,9 +232,7 @@ class StorageService {
         _deleteStorage = _library!
             .lookup<NativeFunction<DeleteStorageNative>>('delete_storage')
             .asFunction();
-        print('✅ Bound delete_storage');
       } catch (e) {
-        print('❌ Failed to bind delete_storage: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -268,9 +241,7 @@ class StorageService {
         _freeCString = _library!
             .lookup<NativeFunction<FreeCStringNative>>('free_c_string')
             .asFunction();
-        print('✅ Bound free_c_string');
       } catch (e) {
-        print('❌ Failed to bind free_c_string: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -279,9 +250,7 @@ class StorageService {
         _cleanupBackend = _library!
             .lookup<NativeFunction<CleanupBackendNative>>('cleanup_backend')
             .asFunction();
-        print('✅ Bound cleanup_backend');
       } catch (e) {
-        print('❌ Failed to bind cleanup_backend: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -291,9 +260,7 @@ class StorageService {
         _createStorageBox = _library!
             .lookup<NativeFunction<CreateStorageBoxNative>>('create_storage_box')
             .asFunction();
-        print('✅ Bound create_storage_box');
       } catch (e) {
-        print('❌ Failed to bind create_storage_box: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -302,9 +269,7 @@ class StorageService {
         _updateStorageBox = _library!
             .lookup<NativeFunction<UpdateStorageBoxNative>>('update_storage_box')
             .asFunction();
-        print('✅ Bound update_storage_box');
       } catch (e) {
-        print('❌ Failed to bind update_storage_box: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -313,9 +278,7 @@ class StorageService {
         _deleteStorageBox = _library!
             .lookup<NativeFunction<DeleteStorageBoxNative>>('delete_storage_box')
             .asFunction();
-        print('✅ Bound delete_storage_box');
       } catch (e) {
-        print('❌ Failed to bind delete_storage_box: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -324,9 +287,7 @@ class StorageService {
         _getStorageBoxById = _library!
             .lookup<NativeFunction<GetStorageBoxByIdNative>>('get_storage_box_by_id')
             .asFunction();
-        print('✅ Bound get_storage_box_by_id');
       } catch (e) {
-        print('❌ Failed to bind get_storage_box_by_id: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -335,9 +296,7 @@ class StorageService {
         _searchStorageBoxes = _library!
             .lookup<NativeFunction<SearchStorageBoxesNative>>('search_storage_boxes')
             .asFunction();
-        print('✅ Bound search_storage_boxes');
       } catch (e) {
-        print('❌ Failed to bind search_storage_boxes: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -347,9 +306,7 @@ class StorageService {
         _getItemsByBox = _library!
             .lookup<NativeFunction<GetItemsByBoxNative>>('get_items_by_box')
             .asFunction();
-        print('✅ Bound get_items_by_box');
       } catch (e) {
-        print('❌ Failed to bind get_items_by_box: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -358,9 +315,7 @@ class StorageService {
         _createItem = _library!
             .lookup<NativeFunction<CreateItemNative>>('create_item')
             .asFunction();
-        print('✅ Bound create_item');
       } catch (e) {
-        print('❌ Failed to bind create_item: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -369,9 +324,7 @@ class StorageService {
         _deleteItem = _library!
             .lookup<NativeFunction<DeleteItemNative>>('delete_item')
             .asFunction();
-        print('✅ Bound delete_item');
       } catch (e) {
-        print('❌ Failed to bind delete_item: $e');
         _isInitializing = false;
         rethrow;
       }
@@ -380,11 +333,8 @@ class StorageService {
       final dbPath = '${appDir.path}/storage.db';
       final pathPtr = dbPath.toNativeUtf8();
       
-      print('🔧 Initializing backend with database: $dbPath');
-      
       // Check if _initializeBackend is not null before calling it
       if (_initializeBackend == null) {
-        print('❌ _initializeBackend is null');
         malloc.free(pathPtr);
         _isInitializing = false;
         return false;
@@ -398,7 +348,6 @@ class StorageService {
         final json = jsonDecode(resultStr) as Map<String, dynamic>;
         
         if (json.containsKey('error')) {
-          print('❌ Backend initialization error: ${json['error']}');
           malloc.free(pathPtr);
           _isInitializing = false;
           return false;
@@ -407,18 +356,13 @@ class StorageService {
         malloc.free(pathPtr);
         _isInitialized = true;
         _isInitializing = false;
-        print('✅ Backend initialized successfully');
         return true;
-      } catch (e, stackTrace) {
-        print('❌ Backend initialization failed: $e');
-        print('Stack trace: $stackTrace');
+      } catch (e) {
         malloc.free(pathPtr);
         _isInitializing = false;
         return false;
       }
-    } catch (e, stackTrace) {
-      print('Initialization failed: $e');
-      print('Stack trace: $stackTrace');
+    } catch (e) {
       _isInitializing = false;
       return false;
     }
@@ -658,9 +602,6 @@ class StorageService {
       final pageSize = limit;
       final page = offset ~/ limit; // Calculate page number from offset
       
-      print('🔍 Calling FFI get_storage_list with limit=$limit, offset=$offset');
-      print('🔢 Converted to page=$page, page_size=$pageSize');
-      
       final resultPtr = _getStorageList!(page, pageSize);
       final resultStr = resultPtr.toDartString();
       _freeCString!(resultPtr);
@@ -682,8 +623,7 @@ class StorageService {
           .toList();
       
       return ApiResponse.success(storages);
-    } catch (e, stack) {
-      print('Error in getStorageList: $e\nStack trace: $stack');
+    } catch (e) {
       return ApiResponse.error('Failed to get storage list: $e');
     }
   }
@@ -695,8 +635,6 @@ class StorageService {
     }
     
     try {
-      print('🔍 Calling FFI get_storage_stats');
-      
       final resultPtr = _getStorageStats!();
       final resultStr = resultPtr.toDartString();
       _freeCString!(resultPtr);
@@ -709,50 +647,47 @@ class StorageService {
       
       final stats = StorageStats.fromJson(json);
       return ApiResponse.success(stats);
-    } catch (e, stack) {
-      print('Error in getStorageStats: $e\nStack trace: $stack');
+    } catch (e) {
       return ApiResponse.error('Failed to get storage stats: $e');
     }
   }
   
   /// Gets storage entries with nested boxes and items for UI display
   Future<ApiResponse<List<Entry>>> getStorageEntries() async {
-    print('🔍 getStorageEntries: Starting to fetch storage entries');
+    print('Getting storage entries...');
     final storagesResponse = await getStorageList();
-    
+    print('Storage list response: ${storagesResponse.success}, count: ${storagesResponse.data?.length}');
+
     if (!storagesResponse.success) {
-      print('❌ getStorageEntries: Failed to get storage list: ${storagesResponse.error}');
       return ApiResponse.error(storagesResponse.error!);
     }
-    
+
     final storages = storagesResponse.data!;
-    print('📦 getStorageEntries: Found ${storages.length} storages');
     final entries = <Entry>[];
     
+    print('Processing ${storages.length} storages...');
+
     // Convert each storage to Entry format with real box data
     for (final storage in storages) {
-      print('🏠 getStorageEntries: Processing storage "${storage.name}" (${storage.id})');
-      
+      print('Processing storage: ${storage.name}, ID: ${storage.id}, boxes: ${storage.boxesCount}');
       // Fetch real boxes for this storage
       final boxesResponse = await getBoxesByStorage(storage.id);
+      print('Boxes response for ${storage.name}: ${boxesResponse.success}, count: ${boxesResponse.data?.length}');
       List<Entry> boxEntries = [];
-      
+
       if (boxesResponse.success && boxesResponse.data != null) {
-        print('📊 getStorageEntries: Found ${boxesResponse.data!.length} boxes for storage "${storage.name}"');
-        
         // Convert StorageBox objects to Entry objects
         for (final box in boxesResponse.data!) {
-          print('📦 getStorageEntries: Processing box "${box.name}" (${box.id})');
-          
+          print('Processing box: ${box.name}, ID: ${box.id}, items: ${box.itemsCount}');
           // Fetch items for this box
           final itemsResponse = await getItemsByBox(box.id);
+          print('Items response for ${box.name}: ${itemsResponse.success}, count: ${itemsResponse.data?.length}');
           List<Entry> itemEntries = [];
-          
+
           if (itemsResponse.success && itemsResponse.data != null) {
-            print('🏷️ getStorageEntries: Found ${itemsResponse.data!.length} items for box "${box.name}"');
-            
             // Convert Item objects to Entry objects
             itemEntries = itemsResponse.data!.map((item) {
+              print('Processing item: ${item.name}, ID: ${item.id}');
               return Entry(
                 id: item.id,
                 title: item.name,
@@ -764,10 +699,8 @@ class StorageService {
                 children: [],
               );
             }).toList();
-          } else {
-            print('⚠️ getStorageEntries: Failed to get items for box "${box.name}": ${itemsResponse.error}');
           }
-          
+
           // Create Entry for box with its items
           final boxEntry = Entry(
             id: box.id,
@@ -779,13 +712,11 @@ class StorageService {
             fillPercentage: box.fillPercentage,
             children: itemEntries,
           );
-          
+
           boxEntries.add(boxEntry);
         }
-      } else {
-        print('⚠️ getStorageEntries: Failed to get boxes for storage "${storage.name}": ${boxesResponse.error}');
       }
-      
+
       // Create Entry for storage with its boxes
       final storageEntry = Entry(
         id: storage.id,
@@ -798,10 +729,11 @@ class StorageService {
         children: boxEntries,
       );
       
+      print('Created storage entry: ${storageEntry.title}, ID: ${storageEntry.id}, children: ${storageEntry.children.length}');
       entries.add(storageEntry);
     }
     
-    print('✅ getStorageEntries: Successfully created ${entries.length} entries');
+    print('Returning ${entries.length} entries');
     return ApiResponse.success(entries);
   }
   
@@ -854,8 +786,6 @@ class StorageService {
       _freeCString!(resultPtr);
       malloc.free(boxIdPtr);
       
-      print('Get items by box response: $resultStr');
-      
       final json = jsonDecode(resultStr) as Map<String, dynamic>;
       
       if (json.containsKey('error')) {
@@ -866,17 +796,6 @@ class StorageService {
       final items = itemsJson
           .map((i) => Item.fromJson(i as Map<String, dynamic>))
           .toList();
-      
-      // Debug info for loaded items
-      for (final item in items) {
-        print('Loaded item: ${item.name}, ID: ${item.id}, Image path: ${item.imagePath}');
-        // Additional debugging for imagePath
-        if (item.imagePath != null) {
-          final file = File(item.imagePath!);
-          print('  File path: ${item.imagePath!}');
-          print('  File exists: ${file.existsSync()}, File size: ${file.existsSync() ? file.lengthSync() : 0} bytes');
-        }
-      }
       
       return ApiResponse.success(items);
     } catch (e) {
@@ -947,30 +866,7 @@ class StorageService {
     }
     
     try {
-      print('Creating item with data: $itemData');
-      
-      // Enhanced debugging for imagePath
-      if (itemData.containsKey('image_path')) {
-        print('Item data contains image_path: ${itemData['image_path']}');
-        if (itemData['image_path'] != null) {
-          final imagePath = itemData['image_path'] as String;
-          print('Image path value: $imagePath');
-          print('Image path length: ${imagePath.length}');
-          
-          // Check if file exists
-          final file = File(imagePath);
-          print('File exists: ${file.existsSync()}');
-          if (file.existsSync()) {
-            print('File size: ${file.lengthSync()} bytes');
-          }
-        }
-      } else {
-        print('Item data does NOT contain image_path key');
-      }
-      
       final requestJson = jsonEncode(itemData);
-      print('Item request JSON: $requestJson');
-      
       final requestPtr = requestJson.toNativeUtf8();
       
       final resultPtr = _createItem!(requestPtr);
@@ -978,22 +874,15 @@ class StorageService {
       _freeCString!(resultPtr);
       malloc.free(requestPtr);
       
-      print('Item creation response: $resultStr');
-      
       final json = jsonDecode(resultStr) as Map<String, dynamic>;
       
       if (json.containsKey('error')) {
-        print('Item creation error: ${json['error']}');
         return ApiResponse.error(json['error']);
       }
       
-      print('Item creation successful, parsing response');
       final item = Item.fromJson(json);
-      print('Created item: ${item.name}, ID: ${item.id}, Image path: ${item.imagePath}');
-      
       return ApiResponse.success(item);
-    } catch (e, stack) {
-      print('Item creation exception: $e\nStack trace: $stack');
+    } catch (e) {
       return ApiResponse.error('Failed to create item: $e');
     }
   }

@@ -46,6 +46,7 @@ class _FrameShowListState extends State<FrameShowList> {
 
   /// Initializes the storage service and loads data
   Future<void> _initializeAndLoadData() async {
+    print('Initializing and loading data...');
     setState(() {
       _isLoading = true;
       _error = null;
@@ -54,6 +55,7 @@ class _FrameShowListState extends State<FrameShowList> {
     try {
       // Initialize storage service
       final initialized = await _storageService.initialize();
+      print('Storage service initialized: $initialized');
       if (!initialized) {
         setState(() {
           _error = 'Не удалось инициализировать сервис хранения. Попробуйте перезапустить приложение.';
@@ -64,6 +66,7 @@ class _FrameShowListState extends State<FrameShowList> {
 
       // Load data in parallel
       try {
+        print('Loading storage entries and stats...');
         final results = await Future.wait([
           _storageService.getStorageEntries(),
           _storageService.getStorageStats(),
@@ -72,25 +75,37 @@ class _FrameShowListState extends State<FrameShowList> {
         final entriesResponse = results[0] as ApiResponse<List<Entry>>;
         final statsResponse = results[1] as ApiResponse<StorageStats>;
         
+        print('Entries response: ${entriesResponse.success}, count: ${entriesResponse.data?.length}');
+        print('Stats response: ${statsResponse.success}');
+        
         if (entriesResponse.success && statsResponse.success) {
+          print('Successfully loaded data, updating state...');
           setState(() {
             _entries = entriesResponse.data!;
             _stats = statsResponse.data!;
             _isLoading = false;
           });
+          print('State updated with ${_entries.length} entries');
+          for (int i = 0; i < _entries.length; i++) {
+            final entry = _entries[i];
+            print('Entry $i: ${entry.title} (${entry.type}), ID: ${entry.id}, Children: ${entry.children.length}');
+          }
         } else {
+          print('Failed to load data: entriesError=${entriesResponse.error}, statsError=${statsResponse.error}');
           setState(() {
             _error = entriesResponse.error ?? statsResponse.error ?? 'Неизвестная ошибка при загрузке данных';
             _isLoading = false;
           });
         }
       } catch (e) {
+        print('Exception during data loading: $e');
         setState(() {
           _error = 'Ошибка загрузки данных: $e';
           _isLoading = false;
         });
       }
     } catch (e) {
+      print('Exception during initialization: $e');
       setState(() {
         _error = 'Ошибка инициализации: $e';
         _isLoading = false;
@@ -100,6 +115,7 @@ class _FrameShowListState extends State<FrameShowList> {
 
   /// Refreshes data from backend
   Future<void> _refreshData() async {
+    print('Refreshing data...');
     await _initializeAndLoadData();
   }
 
@@ -120,6 +136,7 @@ class _FrameShowListState extends State<FrameShowList> {
 
   /// Confirms and deletes a storage
   Future<void> _confirmAndDeleteStorage(Entry storage) async {
+    print('Attempting to delete storage: ${storage.title} (ID: ${storage.id})');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
@@ -143,10 +160,12 @@ class _FrameShowListState extends State<FrameShowList> {
 
     if (confirmed == true) {
       try {
+        print('Deleting storage with ID: ${storage.id}');
         // Actually delete the storage using the backend service
         final response = await _storageService.deleteStorage(storage.id);
         
         if (response.success && response.data == true) {
+          print('Storage deleted successfully: ${storage.title}');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Хранилище "${storage.title}" удалено'),
@@ -157,6 +176,7 @@ class _FrameShowListState extends State<FrameShowList> {
           // Refresh the list
           await _refreshData();
         } else {
+          print('Failed to delete storage: ${response.error}');
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Ошибка удаления: ${response.error}'),
@@ -165,6 +185,7 @@ class _FrameShowListState extends State<FrameShowList> {
           );
         }
       } catch (e) {
+        print('Exception during storage deletion: $e');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Ошибка: $e'),
@@ -218,7 +239,6 @@ class _FrameShowListState extends State<FrameShowList> {
             IconButton(
               icon: Icon(Icons.home, color: Colors.blue.shade700, size: 28),
               onPressed: () {
-                print('Нажата кнопка Главная');
                 // Действие при нажатии на главную
               },
             ),
@@ -239,7 +259,6 @@ class _FrameShowListState extends State<FrameShowList> {
               child: IconButton(
                 icon: const Icon(Icons.search, color: Colors.white, size: 28),
                 onPressed: () {
-                  print('Нажата кнопка Поиск');
                   // Действие при нажатии на поиск
                 },
               ),
@@ -249,7 +268,6 @@ class _FrameShowListState extends State<FrameShowList> {
             IconButton(
               icon: Icon(Icons.add, color: Colors.blue.shade700, size: 28),
               onPressed: () {
-                print('Нажата кнопка Добавить предмет');
                 _showAddStorageDialog();
               },
             ),
@@ -337,28 +355,48 @@ class _FrameShowListState extends State<FrameShowList> {
         ),
       );
     }
+    
+    print('Building list with ${_entries.length} entries');
+    for (int i = 0; i < _entries.length; i++) {
+      final entry = _entries[i];
+      print('Entry $i: ${entry.title} (${entry.type}), ID: ${entry.id}, Children: ${entry.children.length}');
+    }
+    
     return RefreshIndicator(
       onRefresh: _refreshData,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
-        itemBuilder: (BuildContext context, int index) => EntryItem(
-          _entries[index],
-          onStorageTap: () async {
-            print('🎯 Нажали на карточку хранилища: ${_entries[index].title}');
-            if (_entries[index].type == 'storage') {
-              final result = await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => StorageDetailScreen(storage: _entries[index]),
-                ),
-              );
-              
-              // Обновляем данные после возврата с детального экрана
-              print('🔄 Возврат с экрана деталей хранилища, обновляем данные...');
-              await _refreshData();
-            }
-          },
-          onDeleteStorage: _confirmAndDeleteStorage,
-        ),
+        itemBuilder: (BuildContext context, int index) {
+          final entry = _entries[index];
+          print('Building EntryItem for: ${entry.title} (${entry.type}), ID: ${entry.id}');
+          return EntryItem(
+            entry,
+            onStorageTap: () async {
+              print('onStorageTap called for: ${entry.title} (${entry.type}), ID: ${entry.id}');
+              // Ensure we're handling storage type correctly
+              if (entry.type == 'storage') {
+                print('Navigating to storage detail screen for: ${entry.title}');
+                final result = await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => StorageDetailScreen(storage: entry),
+                  ),
+                );
+                
+                // Обновляем данные после возврата с детального экрана
+                if (context.mounted) {
+                  print('Refreshing data after returning from storage detail screen');
+                  await _refreshData();
+                }
+              } else {
+                print('Entry is not a storage: ${entry.type}');
+              }
+            },
+            onDeleteStorage: (storage) {
+              print('onDeleteStorage called for: ${storage.title}, ID: ${storage.id}');
+              _confirmAndDeleteStorage(storage);
+            },
+          );
+        },
         itemCount: _entries.length,
       ),
     );
@@ -367,8 +405,6 @@ class _FrameShowListState extends State<FrameShowList> {
   /// Shows screen to add new storage
   void _showAddStorageDialog() async {
     try {
-      print('🎆 Открываем экран создания хранилища');
-      
       final result = await Navigator.of(context).push<Storage>(
         MaterialPageRoute(
           builder: (context) => const FrameScreenCreateStorage(),
@@ -377,8 +413,6 @@ class _FrameShowListState extends State<FrameShowList> {
       
       // If a storage was created, refresh the list
       if (result != null) {
-        print('✅ Хранилище создано: ${result.name}');
-        
         // Show success message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -580,7 +614,166 @@ class _EntryItemState extends State<EntryItem> {
     }
   }
 
+  @override
+  void initState() {
+    super.initState();
+    print('EntryItem initialized for: ${widget.entry.title} (${widget.entry.type}), ID: ${widget.entry.id}');
+  }
+
+  @override
+  void didUpdateWidget(covariant EntryItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    print('EntryItem updated for: ${widget.entry.title} (${widget.entry.type}), ID: ${widget.entry.id}');
+  }
+
   Widget _buildTiles(Entry root) {
+    print('Building tiles for: ${root.title} (${root.type}), ID: ${root.id}, Children: ${root.children.length}');
+    
+    // Handle storage items differently - they should always have an ExpansionTile even if empty
+    if (root.type == 'storage') {
+      // Элемент с детьми (хранилище)
+      Widget content = Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: _getBackgroundColorByType(root.type),
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 2,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            // ExpansionTile для хранилищ (должен быть всегда, даже если нет детей)
+            ExpansionTile(
+              key: ValueKey<String>('${root.id}_${root.type}'), // Fixed key for consistency and proper rebuilds
+              initiallyExpanded: true,  // Автоматически раскрывать хранилища
+              leading: Icon(_getIconByType(root.type), color: _getColorByType(root.type)),
+              title: Text(
+                root.title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: _getColorByType(root.type),
+                  fontSize: root.type == 'storage' ? 16 : 14,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min, // Add this to prevent layout issues
+                children: [
+                  if (root.description != null && root.description!.isNotEmpty)
+                    Text(
+                      root.description!,
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                  if (root.createdAt != null)
+                    Text(
+                      'Создано: ${_formatDate(root.createdAt!)}',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                  if (root.fillPercentage != null)
+                    Text(
+                      'Заполнено: ${root.fillPercentage!.toStringAsFixed(1)}%',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    ),
+                ],
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (root.itemCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _getColorByType(root.type).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${root.itemCount}',
+                        style: TextStyle(
+                          color: _getColorByType(root.type),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(width: 8),
+                  // Показать кнопку навигации только для хранилищ
+                  GestureDetector(
+                    onTap: () {
+                      // Ensure the callback is properly executed
+                      print('Navigation button tapped for storage: ${root.title}, ID: ${root.id}');
+                      if (widget.onStorageTap != null) {
+                        print('Executing onStorageTap callback');
+                        widget.onStorageTap!();
+                      } else {
+                        print('No onStorageTap callback provided');
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.shade50,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_ios,
+                        color: Colors.blue.shade600,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              children: root.children.map((child) => _buildTiles(child)).toList(), // Ensure proper child mapping
+            ),
+          ],
+        ),
+      );
+      
+      // Добавляем swipe-to-delete только для хранилищ
+      if (widget.onDeleteStorage != null) {
+        print('Adding Dismissible for storage: ${root.title}, ID: ${root.id}');
+        content = Dismissible(
+          key: ValueKey('storage_dismissible_${root.id}'), // Fixed key for consistent identification
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            decoration: BoxDecoration(
+              color: Colors.red,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.delete,
+              color: Colors.white,
+            ),
+          ),
+          confirmDismiss: (direction) async {
+            print('Confirm dismiss for storage: ${root.title}, ID: ${root.id}');
+            return await _confirmDeleteStorageDialog(root);
+          },
+          onDismissed: (direction) {
+            print('Storage dismissed: ${root.title}, ID: ${root.id}');
+            if (widget.onDeleteStorage != null) {
+              print('Executing onDeleteStorage callback');
+              widget.onDeleteStorage!(root);
+            } else {
+              print('No onDeleteStorage callback provided');
+            }
+          },
+          child: content,
+        );
+      } else {
+        print('Storage but no delete callback: ${root.title}, ID: ${root.id}, onDeleteStorage: ${widget.onDeleteStorage}');
+      }
+      
+      return content;
+    }
+    
+    // Handle non-storage items (boxes and items)
     if (root.children.isEmpty) {
       // Элемент без детей (предмет)
       return Container(
@@ -627,13 +820,13 @@ class _EntryItemState extends State<EntryItem> {
             : null,
           onTap: () {
             // Действие при нажатии на предмет
-            print('Выбран ${root.type}: ${root.title}');
+            print('Tapped on item: ${root.title} (${root.type}), ID: ${root.id}');
           },
         ),
       );
     }
     
-    // Элемент с детьми (хранилище или коробка)
+    // Элемент с детьми (коробка)
     Widget content = Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -649,10 +842,10 @@ class _EntryItemState extends State<EntryItem> {
       ),
       child: Column(
         children: [
-          // ExpansionTile для всех типов с дочерними элементами (включая хранилища)
+          // ExpansionTile для всех типов с дочерними элементами (включая коробки)
           if (root.children.isNotEmpty)
             ExpansionTile(
-              key: ValueKey<String>('${root.id}_${root.type}_${UniqueKey()}'), // Ensure unique key
+              key: ValueKey<String>('${root.id}_${root.type}'), // Fixed key for consistency and proper rebuilds
               initiallyExpanded: root.type == 'storage',  // Автоматически раскрывать хранилища
               leading: Icon(_getIconByType(root.type), color: _getColorByType(root.type)),
               title: Text(
@@ -706,7 +899,16 @@ class _EntryItemState extends State<EntryItem> {
                   // Показать кнопку навигации только для хранилищ
                   if (root.type == 'storage')
                     GestureDetector(
-                      onTap: widget.onStorageTap,
+                      onTap: () {
+                        // Ensure the callback is properly executed
+                        print('Navigation button tapped for storage: ${root.title}, ID: ${root.id}');
+                        if (widget.onStorageTap != null) {
+                          print('Executing onStorageTap callback');
+                          widget.onStorageTap!();
+                        } else {
+                          print('No onStorageTap callback provided');
+                        }
+                      },
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -730,8 +932,9 @@ class _EntryItemState extends State<EntryItem> {
     
     // Добавляем swipe-to-delete только для хранилищ
     if (root.type == 'storage' && widget.onDeleteStorage != null) {
+      print('Adding Dismissible for storage: ${root.title}, ID: ${root.id}');
       content = Dismissible(
-        key: ValueKey('${root.id}_${root.type}'),
+        key: ValueKey('storage_dismissible_${root.id}'), // Fixed key for consistent identification
         direction: DismissDirection.endToStart,
         background: Container(
           alignment: Alignment.centerRight,
@@ -746,15 +949,22 @@ class _EntryItemState extends State<EntryItem> {
           ),
         ),
         confirmDismiss: (direction) async {
+          print('Confirm dismiss for storage: ${root.title}, ID: ${root.id}');
           return await _confirmDeleteStorageDialog(root);
         },
         onDismissed: (direction) {
+          print('Storage dismissed: ${root.title}, ID: ${root.id}');
           if (widget.onDeleteStorage != null) {
+            print('Executing onDeleteStorage callback');
             widget.onDeleteStorage!(root);
+          } else {
+            print('No onDeleteStorage callback provided');
           }
         },
         child: content,
       );
+    } else if (root.type == 'storage') {
+      print('Storage but no delete callback: ${root.title}, ID: ${root.id}, onDeleteStorage: ${widget.onDeleteStorage}');
     }
     
     return content;
@@ -765,6 +975,7 @@ class _EntryItemState extends State<EntryItem> {
   }
 
   Future<bool> _confirmDeleteStorageDialog(Entry storage) async {
+    print('Showing delete confirmation dialog for: ${storage.title}, ID: ${storage.id}');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) {
@@ -785,11 +996,13 @@ class _EntryItemState extends State<EntryItem> {
         );
       },
     );
+    print('Delete confirmation result for ${storage.title}: $confirmed');
     return confirmed ?? false;
   }
 
   @override
   Widget build(BuildContext context) {
+    print('EntryItem build for: ${widget.entry.title} (${widget.entry.type}), ID: ${widget.entry.id}');
     return _buildTiles(widget.entry);
   }
 }

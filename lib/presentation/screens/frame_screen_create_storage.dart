@@ -600,9 +600,10 @@ class _FrameScreenCreateStorage extends State<FrameScreenCreateStorage> {
 
       print('🚀 Отправляем запрос на создание хранилища...');
       final response = await _storageService.createStorage(request);
+      print('Response from createStorage: ${response.success}, error: ${response.error}, data: ${response.data}');
       
       if (response.success) {
-        print('✅ Хранилище успешно создано: ${response.data!.name}');
+        print('✅ Хранилище успешно создано: ${response.data!.name}, ID: ${response.data!.id}');
         _showSuccessMessage('Хранилище "${request.name}" успешно создано и сохранено в базе данных!');
         
         // Очищаем форму и возвращаемся назад
@@ -612,6 +613,7 @@ class _FrameScreenCreateStorage extends State<FrameScreenCreateStorage> {
         await Future.delayed(const Duration(milliseconds: 1500));
         
         if (mounted) {
+          print('Returning created storage to caller');
           Navigator.of(context).pop(response.data); // Возвращаем созданное хранилище
         }
       } else {

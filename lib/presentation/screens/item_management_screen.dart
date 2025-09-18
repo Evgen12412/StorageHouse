@@ -101,24 +101,14 @@ class _ItemManagementScreenState extends State<ItemManagementScreen> {
   Future<void> _addItem() async {
     // Показываем диалог для добавления нового предмета
     try {
-      print('Showing add item dialog...');
       final newItem = await showDialog<Item>(
         context: context,
         builder: (context) => const _AddItemDialog(),
         useRootNavigator: true, // Use root navigator to avoid context issues
       );
       
-      print('Dialog returned: ${newItem != null ? "Item" : "null"}');
       if (newItem != null) {
-        print('Returned item details:');
-        print('  - Name: ${newItem.name}');
-        print('  - Description: ${newItem.description}');
-        print('  - Image path: ${newItem.imagePath}');
-        
         try {
-          print('Creating item: ${newItem.name}');
-          print('Item image path: ${newItem.imagePath}');
-          
           // Enhanced itemData structure with explicit imagePath handling
           final itemData = <String, dynamic>{
             'box_id': widget.box.id,
@@ -130,34 +120,12 @@ class _ItemManagementScreenState extends State<ItemManagementScreen> {
           // Explicitly add imagePath if it exists
           if (newItem.imagePath != null && newItem.imagePath!.isNotEmpty) {
             itemData['image_path'] = newItem.imagePath;
-            print('Adding image_path to itemData: ${newItem.imagePath}');
-          } else {
-            print('No image path to add to itemData');
           }
-          
-          print('Item data to send: $itemData');
           
           final response = await _storageService.createItem(itemData);
           
-          print('Create item response: ${response.success}, error: ${response.error}');
-          print('Item data sent to backend: $itemData');
-          
           if (response.success && response.data != null) {
-            print('Created item ID: ${response.data!.id}');
-            print('Created item image path: ${response.data!.imagePath}');
-            
-            // Additional debug info for created item
-            if (response.data!.imagePath != null) {
-              final file = File(response.data!.imagePath!);
-              final exists = await file.exists();
-              final size = exists ? await file.length() : 0;
-              print('Created item file exists: $exists, File size: $size bytes');
-            } else {
-              print('Created item has no image path');
-            }
-            
             // Обновляем список предметов
-            print('Reloading items after creation...');
             await _loadItems();
             
             if (mounted) {
@@ -178,8 +146,7 @@ class _ItemManagementScreenState extends State<ItemManagementScreen> {
               );
             }
           }
-        } catch (e, stack) {
-          print('Error creating item: $e\nStack trace: $stack');
+        } catch (e) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -190,11 +157,8 @@ class _ItemManagementScreenState extends State<ItemManagementScreen> {
             );
           }
         }
-      } else {
-        print('No item returned from dialog');
       }
-    } catch (e, stack) {
-      print('Error showing dialog: $e\nStack trace: $stack');
+    } catch (e) {
       // Handle dialog errors
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -39,6 +39,19 @@ class Storage {
     );
   }
 
+  /// Creates an empty Storage instance
+  factory Storage.empty() {
+    return Storage(
+      id: '',
+      name: '',
+      createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+      boxesCount: 0,
+      totalItemsCount: 0,
+      fillPercentage: 0.0,
+    );
+  }
+
   /// Converts Storage to JSON
   Map<String, dynamic> toJson() {
     return {

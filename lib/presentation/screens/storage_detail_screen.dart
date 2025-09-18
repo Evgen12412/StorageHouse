@@ -29,6 +29,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<void> _loadStorageDetails() async {
+    print('Loading storage details for: ${widget.storage.title}, ID: ${widget.storage.id}');
     setState(() {
       _isLoading = true;
       _error = null;
@@ -36,19 +37,23 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
 
     try {
       final response = await _storageService.getBoxesByStorage(widget.storage.id);
+      print('Boxes response: ${response.success}, count: ${response.data?.length}');
       
       if (response.success && response.data != null) {
         setState(() {
           _boxes = response.data!;
           _isLoading = false;
         });
+        print('Updated boxes list with ${_boxes.length} boxes');
       } else {
+        print('Failed to load boxes: ${response.error}');
         setState(() {
           _error = response.error ?? 'Неизвестная ошибка';
           _isLoading = false;
         });
       }
     } catch (e) {
+      print('Exception loading storage details: $e');
       setState(() {
         _error = 'Ошибка загрузки: $e';
         _isLoading = false;
@@ -57,6 +62,7 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
   }
 
   Future<void> _addBox() async {
+    print('Adding box to storage: ${widget.storage.title}, ID: ${widget.storage.id}');
     // Навигация к экрану создания коробки с передачей ID хранилища
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
@@ -66,7 +72,10 @@ class _StorageDetailScreenState extends State<StorageDetailScreen> {
     
     // Обновляем список коробок после возврата
     if (result != null) {
+      print('Box created successfully, refreshing box list');
       _loadStorageDetails();
+    } else {
+      print('No box was created or user cancelled');
     }
   }
 
